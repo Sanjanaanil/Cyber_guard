@@ -1,0 +1,377 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Register - Cybersecurity Dashboard</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/js/all.min.js"></script>
+    <!-- Add this in the head section after your other script imports -->
+    <script src="{{ url_for('static', filename='config.js') }}"></script>
+    <style>
+        .error-message {
+            background: rgba(255, 77, 77, 0.2);
+            border: 1px solid #ff4d4d;
+            color: #ff4d4d;
+            padding: 15px;
+            border-radius: 12px;
+            margin-top: 20px;
+            text-align: center;
+            animation: shake 0.5s ease;
+        }
+        
+        .success-message {
+            background: rgba(0, 255, 157, 0.2);
+            border: 1px solid #00ff9d;
+            color: #00ff9d;
+            padding: 15px;
+            border-radius: 12px;
+            margin-top: 20px;
+            text-align: center;
+        }
+        
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-10px); }
+            75% { transform: translateX(10px); }
+        }
+        
+        .hidden {
+            display: none !important;
+        }
+        
+        .loading-spinner {
+            display: inline-block;
+            width: 20px;
+            height: 20px;
+            border: 3px solid rgba(0, 255, 157, 0.3);
+            border-radius: 50%;
+            border-top-color: #00ff9d;
+            animation: spin 1s ease-in-out infinite;
+            margin-right: 10px;
+        }
+        
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+        
+        button:disabled {
+            opacity: 0.7;
+            cursor: not-allowed;
+        }
+    </style>
+</head>
+<body class="auth-body">
+    <div class="auth-container">
+        <div class="auth-card">
+            <div class="auth-header">
+                <i class="fas fa-shield-hal"></i>
+                <h2>Create Account</h2>
+                <p>Register to start monitoring your security</p>
+            </div>
+
+            <form id="register-form" class="auth-form">
+                <div class="form-group">
+                    <label for="username">
+                        <i class="fas fa-user"></i>
+                        Username
+                    </label>
+                    <input type="text" id="username" name="username" required 
+                           placeholder="Choose a username (min. 3 characters)"
+                           minlength="3">
+                </div>
+
+                <div class="form-group">
+                    <label for="email">
+                        <i class="fas fa-envelope"></i>
+                        Email (Optional)
+                    </label>
+                    <input type="email" id="email" name="email" 
+                           placeholder="Enter your email">
+                </div>
+
+                <div class="form-group">
+                    <label for="password">
+                        <i class="fas fa-lock"></i>
+                        Password
+                    </label>
+                    <input type="password" id="password" name="password" required 
+                           placeholder="Create a strong password"
+                           minlength="8">
+                </div>
+
+                <div class="form-group">
+                    <label for="confirm-password">
+                        <i class="fas fa-lock"></i>
+                        Confirm Password
+                    </label>
+                    <input type="password" id="confirm-password" name="confirm-password" 
+                           required placeholder="Confirm your password">
+                </div>
+
+                <div class="password-requirements">
+                    <p>Password must contain:</p>
+                    <ul>
+                        <li id="req-length"><i class="fas fa-times"></i> At least 8 characters</li>
+                        <li id="req-upper"><i class="fas fa-times"></i> Uppercase letter</li>
+                        <li id="req-lower"><i class="fas fa-times"></i> Lowercase letter</li>
+                        <li id="req-number"><i class="fas fa-times"></i> Number</li>
+                        <li id="req-special"><i class="fas fa-times"></i> Special character</li>
+                    </ul>
+                </div>
+
+                <div class="form-group terms">
+                    <label class="checkbox-container">
+                        <input type="checkbox" id="terms" required>
+                        <span class="checkmark"></span>
+                        I agree to the Terms of Service and Privacy Policy
+                    </label>
+                </div>
+
+                <button type="submit" class="auth-btn" id="register-btn">
+                    <i class="fas fa-user-plus"></i>
+                    Register
+                </button>
+
+                <div class="auth-footer">
+                    Already have an account? 
+                    <a href="{{ url_for('login') }}">Login here</a>
+                </div>
+
+                <div id="register-error" class="error-message hidden"></div>
+                <div id="register-success" class="success-message hidden"></div>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        // Password strength checker for registration
+        const passwordInput = document.getElementById('password');
+        const confirmInput = document.getElementById('confirm-password');
+        const registerBtn = document.getElementById('register-btn');
+        
+        const reqLength = document.getElementById('req-length');
+        const reqUpper = document.getElementById('req-upper');
+        const reqLower = document.getElementById('req-lower');
+        const reqNumber = document.getElementById('req-number');
+        const reqSpecial = document.getElementById('req-special');
+        
+        // Real-time password validation
+        passwordInput.addEventListener('input', validatePassword);
+        confirmInput.addEventListener('input', validatePasswordMatch);
+        
+        function validatePassword() {
+            const password = passwordInput.value;
+            
+            // Check length
+            if (password.length >= 8) {
+                reqLength.innerHTML = '<i class="fas fa-check"></i> At least 8 characters';
+                reqLength.classList.add('valid');
+                reqLength.classList.remove('invalid');
+            } else {
+                reqLength.innerHTML = '<i class="fas fa-times"></i> At least 8 characters';
+                reqLength.classList.add('invalid');
+                reqLength.classList.remove('valid');
+            }
+            
+            // Check uppercase
+            if (/[A-Z]/.test(password)) {
+                reqUpper.innerHTML = '<i class="fas fa-check"></i> Uppercase letter';
+                reqUpper.classList.add('valid');
+                reqUpper.classList.remove('invalid');
+            } else {
+                reqUpper.innerHTML = '<i class="fas fa-times"></i> Uppercase letter';
+                reqUpper.classList.add('invalid');
+                reqUpper.classList.remove('valid');
+            }
+            
+            // Check lowercase
+            if (/[a-z]/.test(password)) {
+                reqLower.innerHTML = '<i class="fas fa-check"></i> Lowercase letter';
+                reqLower.classList.add('valid');
+                reqLower.classList.remove('invalid');
+            } else {
+                reqLower.innerHTML = '<i class="fas fa-times"></i> Lowercase letter';
+                reqLower.classList.add('invalid');
+                reqLower.classList.remove('valid');
+            }
+            
+            // Check numbers
+            if (/[0-9]/.test(password)) {
+                reqNumber.innerHTML = '<i class="fas fa-check"></i> Number';
+                reqNumber.classList.add('valid');
+                reqNumber.classList.remove('invalid');
+            } else {
+                reqNumber.innerHTML = '<i class="fas fa-times"></i> Number';
+                reqNumber.classList.add('invalid');
+                reqNumber.classList.remove('valid');
+            }
+            
+            // Check special characters
+            if (/[^a-zA-Z0-9]/.test(password)) {
+                reqSpecial.innerHTML = '<i class="fas fa-check"></i> Special character';
+                reqSpecial.classList.add('valid');
+                reqSpecial.classList.remove('invalid');
+            } else {
+                reqSpecial.innerHTML = '<i class="fas fa-times"></i> Special character';
+                reqSpecial.classList.add('invalid');
+                reqSpecial.classList.remove('valid');
+            }
+        }
+        
+        function validatePasswordMatch() {
+            const password = passwordInput.value;
+            const confirm = confirmInput.value;
+            
+            if (confirm.length > 0) {
+                if (password === confirm) {
+                    confirmInput.style.borderColor = '#00ff9d';
+                } else {
+                    confirmInput.style.borderColor = '#ff4d4d';
+                }
+            } else {
+                confirmInput.style.borderColor = '';
+            }
+        }
+        
+        document.getElementById('register-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            
+            const username = document.getElementById('username').value;
+            const password = document.getElementById('password').value;
+            const confirmPassword = document.getElementById('confirm-password').value;
+            const terms = document.getElementById('terms').checked;
+            
+            const errorDiv = document.getElementById('register-error');
+            const successDiv = document.getElementById('register-success');
+            
+            // Hide previous messages
+            errorDiv.classList.add('hidden');
+            successDiv.classList.add('hidden');
+            
+            // Validate username length
+            if (username.length < 3) {
+                errorDiv.textContent = 'Username must be at least 3 characters long';
+                errorDiv.classList.remove('hidden');
+                return;
+            }
+            
+            // Validate password length
+            if (password.length < 8) {
+                errorDiv.textContent = 'Password must be at least 8 characters long';
+                errorDiv.classList.remove('hidden');
+                return;
+            }
+            
+            // Validate passwords match
+            if (password !== confirmPassword) {
+                errorDiv.textContent = 'Passwords do not match';
+                errorDiv.classList.remove('hidden');
+                return;
+            }
+            
+            // Validate terms
+            if (!terms) {
+                errorDiv.textContent = 'You must agree to the Terms of Service';
+                errorDiv.classList.remove('hidden');
+                return;
+            }
+            
+            // Disable button and show loading state
+            registerBtn.disabled = true;
+            registerBtn.innerHTML = '<span class="loading-spinner"></span> Creating account...';
+            
+            // SINGLE TRY-CATCH BLOCK - THIS IS THE CORRECT VERSION
+            try {
+                console.log('Sending registration request for:', username);
+                console.log('Fetching from:', 'http://127.0.0.1:5000/register');
+                
+                const response = await fetch('http://127.0.0.1:5000/register', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({ 
+                        username: username, 
+                        password: password 
+                    })
+                });
+                
+                console.log('Response status:', response.status);
+                console.log('Response OK?', response.ok);
+                
+                // Get response text first
+                const responseText = await response.text();
+                console.log('Raw response:', responseText);
+                
+                // Try to parse as JSON
+                let data;
+                try {
+                    data = JSON.parse(responseText);
+                    console.log('Parsed response data:', data);
+                } catch (parseError) {
+                    console.error('JSON Parse Error:', parseError);
+                    console.error('Response that failed to parse:', responseText);
+                    
+                    // Check if it's HTML (server error page)
+                    if (responseText.trim().startsWith('<!DOCTYPE')) {
+                        throw new Error('Server returned an HTML error page. The server might be down or misconfigured.');
+                    } else {
+                        throw new Error(`Server returned invalid response: ${responseText.substring(0, 100)}`);
+                    }
+                }
+                
+                if (response.ok && data.success) {
+                    // Show success message
+                    successDiv.textContent = data.message || 'Registration successful! Redirecting to login...';
+                    successDiv.classList.remove('hidden');
+                    
+                    // Clear form
+                    document.getElementById('register-form').reset();
+                    
+                    // Redirect to login after 2 seconds
+                    setTimeout(() => {
+                        window.location.href = '/login';
+                    }, 2000);
+                } else {
+                    // Show error message from server
+                    errorDiv.textContent = data.message || `Registration failed (Status: ${response.status})`;
+                    errorDiv.classList.remove('hidden');
+                    
+                    // Re-enable button
+                    registerBtn.disabled = false;
+                    registerBtn.innerHTML = '<i class="fas fa-user-plus"></i> Register';
+                }
+            } catch (error) {
+                console.error('Registration error details:', {
+                    name: error.name,
+                    message: error.message,
+                    stack: error.stack
+                });
+                
+                let errorMessage = 'Network error. ';
+                
+                if (error.message.includes('Failed to fetch')) {
+                    errorMessage += 'Cannot connect to server. Make sure:';
+                    errorMessage += '\n- Flask is running on port 5000';
+                    errorMessage += '\n- You can access http://127.0.0.1:5000 in your browser';
+                    errorMessage += '\n- No firewall is blocking the connection';
+                } else if (error.message.includes('NetworkError')) {
+                    errorMessage += 'Network connection issue. Check your internet connection.';
+                } else if (error.message.includes('HTML error page')) {
+                    errorMessage += 'Server error. Check Flask console for details.';
+                } else {
+                    errorMessage += error.message;
+                }
+                
+                errorDiv.textContent = errorMessage;
+                errorDiv.classList.remove('hidden');
+                
+                // Re-enable button
+                registerBtn.disabled = false;
+                registerBtn.innerHTML = '<i class="fas fa-user-plus"></i> Register';
+            }
+        });
+    </script>
+</body>
+</html>

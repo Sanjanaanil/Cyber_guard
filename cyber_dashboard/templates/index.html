@@ -1,0 +1,391 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Cybersecurity Dashboard | SOC Interface</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/js/all.min.js"></script>
+</head>
+<body>
+    <div class="dashboard-container">
+        <!-- Sidebar Navigation -->
+        <nav class="sidebar">
+            <div class="logo">
+                <i class="fas fa-shield-hal"></i>
+                <span>CyberGuard</span>
+            </div>
+            
+            <ul class="nav-links">
+                <li class="active" data-tool="dashboard">
+                    <i class="fas fa-tachometer-alt"></i>
+                    <span>Dashboard</span>
+                </li>
+                <li data-tool="ip-intel">
+                    <i class="fas fa-network-wired"></i>
+                    <span>IP Intelligence</span>
+                </li>
+                <li data-tool="port-scanner">
+                    <i class="fas fa-plug"></i>
+                    <span>Port Scanner</span>
+                </li>
+                <li data-tool="password-analyzer">
+                    <i class="fas fa-lock"></i>
+                    <span>Password Analyzer</span>
+                </li>
+                <li data-tool="cve-feed">
+                    <i class="fas fa-bug"></i>
+                    <span>Live CVE Feed</span>
+                </li>
+                <li data-tool="analytics">
+                    <i class="fas fa-chart-line"></i>
+                    <span>Analytics</span>
+                </li>
+            </ul>
+            
+            <div class="sidebar-footer">
+                <div class="user-info">
+                    {% if logged_in %}
+                    <i class="fas fa-user-circle"></i>
+                    <span>{{ session.get('user_id', 'User') }}</span>
+                    <a href="{{ url_for('logout') }}" class="logout-btn">
+                        <i class="fas fa-sign-out-alt"></i>
+                    </a>
+                    {% else %}
+                    <a href="{{ url_for('login') }}" class="login-btn">
+                        <i class="fas fa-sign-in-alt"></i>
+                        <span>Login</span>
+                    </a>
+                    {% endif %}
+                </div>
+            </div>
+        </nav>
+
+        <!-- Main Content Area -->
+        <main class="main-content">
+            <!-- Header -->
+            <header class="content-header">
+                <h1 id="current-tool-title">Dashboard Overview</h1>
+                <div class="header-actions">
+                    <div class="search-bar">
+                        <i class="fas fa-search"></i>
+                        <input type="text" placeholder="Search...">
+                    </div>
+                    <div class="notifications">
+                        <i class="fas fa-bell"></i>
+                        <span class="badge">3</span>
+                    </div>
+                </div>
+            </header>
+
+            <!-- Dashboard View (Default) -->
+            <div id="dashboard-view" class="tool-view active">
+                <div class="stats-grid">
+                    <div class="stat-card">
+                        <i class="fas fa-shield-alt"></i>
+                        <div class="stat-info">
+                            <h3>Security Score</h3>
+                            <p class="stat-value" id="security-score">85%</p>
+                        </div>
+                    </div>
+                    <div class="stat-card">
+                        <i class="fas fa-exclamation-triangle"></i>
+                        <div class="stat-info">
+                            <h3>Critical CVEs</h3>
+                            <p class="stat-value" id="critical-cves">12</p>
+                        </div>
+                    </div>
+                    <div class="stat-card">
+                        <i class="fas fa-globe"></i>
+                        <div class="stat-info">
+                            <h3>Scanned IPs</h3>
+                            <p class="stat-value" id="scanned-ips">156</p>
+                        </div>
+                    </div>
+                    <div class="stat-card">
+                        <i class="fas fa-clock"></i>
+                        <div class="stat-info">
+                            <h3>Last Scan</h3>
+                            <p class="stat-value" id="last-scan">2 min ago</p>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="charts-grid">
+                    <div class="chart-card">
+                        <h3>CVE Severity Distribution</h3>
+                        <canvas id="severityChart"></canvas>
+                    </div>
+                    <div class="chart-card">
+                        <h3>Open Ports Analysis</h3>
+                        <canvas id="portsChart"></canvas>
+                    </div>
+                </div>
+
+                <div class="recent-activity">
+                    <h3>Recent Threats</h3>
+                    <div class="activity-list" id="recent-threats">
+                        <!-- Populated by JavaScript -->
+                    </div>
+                </div>
+            </div>
+
+            <!-- IP Intelligence Tool -->
+            <div id="ip-intel-view" class="tool-view">
+                <div class="tool-header">
+                    <h2>IP Intelligence</h2>
+                    <p>Analyze IP addresses for security risks</p>
+                </div>
+                
+                <div class="input-section">
+                    <input type="text" id="ip-input" placeholder="Enter IP address (e.g., 8.8.8.8)">
+                    <button id="analyze-ip-btn" class="primary-btn">
+                        <i class="fas fa-search"></i> Analyze IP
+                    </button>
+                </div>
+
+                <div id="ip-result" class="result-section hidden">
+                    <div class="result-header">
+                        <h3>Analysis Results for <span id="analyzed-ip"></span></h3>
+                        <span class="risk-badge" id="risk-level-badge">Low Risk</span>
+                    </div>
+                    
+                    <div class="info-grid">
+                        <div class="info-card">
+                            <i class="fas fa-map-marker-alt"></i>
+                            <div>
+                                <label>Location</label>
+                                <p id="ip-location">-</p>
+                            </div>
+                        </div>
+                        <div class="info-card">
+                            <i class="fas fa-building"></i>
+                            <div>
+                                <label>ISP</label>
+                                <p id="ip-isp">-</p>
+                            </div>
+                        </div>
+                        <div class="info-card">
+                            <i class="fas fa-code-branch"></i>
+                            <div>
+                                <label>ASN</label>
+                                <p id="ip-asn">-</p>
+                            </div>
+                        </div>
+                        <div class="info-card">
+                            <i class="fas fa-clock"></i>
+                            <div>
+                                <label>Timezone</label>
+                                <p id="ip-timezone">-</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="risk-meter">
+                        <h4>Risk Assessment</h4>
+                        <div class="meter-bar">
+                            <div class="meter-fill" id="risk-meter-fill" style="width: 0%"></div>
+                        </div>
+                        <div class="risk-factors" id="risk-factors"></div>
+                    </div>
+
+                    <div class="map-container">
+                        <!-- Simple map representation -->
+                        <div id="ip-map" class="mini-map">
+                            <i class="fas fa-map-marked-alt"></i>
+                            <p id="map-coordinates"></p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Port Scanner Tool -->
+            <div id="port-scanner-view" class="tool-view">
+                <div class="tool-header">
+                    <h2>Port Scanner</h2>
+                    <p>Scan common ports on target IP address</p>
+                </div>
+                
+                <div class="input-section">
+                    <input type="text" id="port-target" placeholder="Enter target IP address">
+                    <button id="scan-ports-btn" class="primary-btn">
+                        <i class="fas fa-play"></i> Start Scan
+                    </button>
+                </div>
+
+                <div id="scan-progress" class="hidden">
+                    <div class="loader"></div>
+                    <p>Scanning ports... This may take a moment</p>
+                </div>
+
+                <div id="scan-results" class="result-section hidden">
+                    <div class="result-header">
+                        <h3>Scan Results for <span id="scanned-target"></span></h3>
+                        <div class="port-summary">
+                            <span>Open Ports: <strong id="open-ports-count">0</strong></span>
+                            <span>Risk Score: <strong id="port-risk-score">0</strong>/100</span>
+                        </div>
+                    </div>
+
+                    <div class="table-container">
+                        <table id="port-results-table">
+                            <thead>
+                                <tr>
+                                    <th>Port</th>
+                                    <th>Service</th>
+                                    <th>Status</th>
+                                    <th>Banner</th>
+                                </tr>
+                            </thead>
+                            <tbody id="port-results-body">
+                                <!-- Populated by JavaScript -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Password Strength Analyzer -->
+            <div id="password-analyzer-view" class="tool-view">
+                <div class="tool-header">
+                    <h2>Password Strength Analyzer</h2>
+                    <p>Check the strength of your passwords</p>
+                </div>
+                
+                <div class="input-section">
+                    <input type="password" id="password-input" placeholder="Enter password to analyze">
+                    <button id="analyze-password-btn" class="primary-btn">
+                        <i class="fas fa-lock"></i> Analyze
+                    </button>
+                </div>
+
+                <div id="password-result" class="result-section hidden">
+                    <div class="strength-meter">
+                        <div class="meter-label">
+                            <span>Password Strength</span>
+                            <span id="strength-label">Weak</span>
+                        </div>
+                        <div class="strength-bar">
+                            <div class="strength-fill" id="strength-fill" style="width: 0%"></div>
+                        </div>
+                    </div>
+
+                    <div class="entropy-info">
+                        <h4>Entropy: <span id="entropy-value">0</span> bits</h4>
+                        <p class="entropy-desc">Higher entropy means stronger password</p>
+                    </div>
+
+                    <div class="criteria-grid">
+                        <div class="criterion" id="criterion-length">
+                            <i class="fas fa-times-circle"></i>
+                            <span>Minimum 8 characters</span>
+                        </div>
+                        <div class="criterion" id="criterion-upper">
+                            <i class="fas fa-times-circle"></i>
+                            <span>Uppercase letters</span>
+                        </div>
+                        <div class="criterion" id="criterion-lower">
+                            <i class="fas fa-times-circle"></i>
+                            <span>Lowercase letters</span>
+                        </div>
+                        <div class="criterion" id="criterion-numbers">
+                            <i class="fas fa-times-circle"></i>
+                            <span>Numbers</span>
+                        </div>
+                        <div class="criterion" id="criterion-special">
+                            <i class="fas fa-times-circle"></i>
+                            <span>Special characters</span>
+                        </div>
+                    </div>
+
+                    <div class="suggestions-box" id="suggestions-box">
+                        <h4>Suggestions to improve:</h4>
+                        <ul id="suggestions-list"></ul>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Live CVE Feed -->
+            <div id="cve-feed-view" class="tool-view">
+                <div class="tool-header">
+                    <h2>Live CVE Feed</h2>
+                    <div class="filter-controls">
+                        <select id="severity-filter">
+                            <option value="all">All Severities</option>
+                            <option value="critical">Critical</option>
+                            <option value="high">High</option>
+                            <option value="medium">Medium</option>
+                            <option value="low">Low</option>
+                        </select>
+                        <button id="refresh-cve-btn" class="secondary-btn">
+                            <i class="fas fa-sync-alt"></i> Refresh
+                        </button>
+                    </div>
+                </div>
+
+                <div id="cve-loading" class="hidden">
+                    <div class="loader"></div>
+                    <p>Fetching latest vulnerabilities...</p>
+                </div>
+
+                <div class="cve-feed" id="cve-feed-container">
+                    <!-- Populated by JavaScript -->
+                </div>
+            </div>
+
+            <!-- Analytics Panel -->
+<div id="analytics-view" class="tool-view">
+    <div class="tool-header">
+        <h2>Security Analytics</h2>
+        <p>Visual insights from security data</p>
+    </div>
+
+    <div class="analytics-grid">
+        <div class="analytics-card">
+            <h3>CVE Severity Distribution</h3>
+            <canvas id="analytics-severity-chart" style="height: 250px;"></canvas>
+        </div>
+
+        <div class="analytics-card">
+            <h3>Top Open Ports</h3>
+            <canvas id="analytics-ports-chart" style="height: 250px;"></canvas>
+        </div>
+
+        <div class="analytics-card full-width">
+            <h3>Risk Score Trend (Last 30 Days)</h3>
+            <canvas id="risk-trend-chart" style="height: 200px;"></canvas>
+        </div>
+
+        <div class="analytics-card">
+            <h3>Security Statistics</h3>
+            <div class="stats-list" id="security-stats">
+                <!-- Populated by JavaScript -->
+            </div>
+        </div>
+
+        <div class="analytics-card">
+            <h3>Top Attack Vectors</h3>
+            <div class="attack-vectors" id="attack-vectors">
+                <!-- Populated by JavaScript -->
+            </div>
+        </div>
+    </div>
+</div>
+
+    <!-- Authentication Check -->
+    <div id="auth-required-modal" class="modal hidden">
+        <div class="modal-content">
+            <i class="fas fa-lock"></i>
+            <h3>Authentication Required</h3>
+            <p>Please log in to access this feature</p>
+            <div class="modal-actions">
+                <a href="{{ url_for('login') }}" class="primary-btn">Login</a>
+                <a href="{{ url_for('register') }}" class="secondary-btn">Register</a>
+            </div>
+        </div>
+    </div>
+
+    <script src="{{ url_for('static', filename='script.js') }}"></script>
+</body>
+</html>
